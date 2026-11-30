@@ -1522,6 +1522,43 @@ class MainWindow(QMainWindow):
         return w
 
 
+    def _tick_clock(self):
+        self._clock_lbl.setText(time.strftime("%H:%M:%S"))
+        self._date_lbl.setText(time.strftime("%a %d %b %Y"))
+
+    @staticmethod
+
+    @staticmethod
+    def _subtitle(display: str) -> str:
+        return ("Just A Rather Very Intelligent System"
+                if display.replace(".", "") == "JARVIS" else "Personal AI Assistant")
+
+    def _fit_side_columns(self) -> None:
+        """Side columns grow with the window, within limits, so the centre keeps
+        the space a larger window was opened for."""
+        W = self.width()
+        if hasattr(self, "_left_panel"):
+            self._left_panel.setFixedWidth(max(190, min(250, int(W * 0.19))))
+        if hasattr(self, "_right_panel"):
+            self._right_panel.setFixedWidth(max(290, min(400, int(W * 0.27))))
+        # The network graph is the first thing to give up its space: below this
+        # height the gauges and the task list need it more, and the rate itself
+        # is still in STATUS.
+        if hasattr(self, "_net_panel"):
+            self._net_panel.setVisible(self.height() >= 820)
+
+    def _toggle_side_panel(self, panel: str, visible: bool) -> None:
+        """Show one optional workspace panel without crowding the home view."""
+        if panel == "systems":
+            self._left_panel.setVisible(visible)
+            if visible:
+                self._systems_nav_btn.setChecked(True)
+        elif panel == "console":
+            self._right_panel.setVisible(visible)
+            if visible:
+                self._console_nav_btn.setChecked(True)
+        self._fit_side_columns()
+
     def _refresh_identity_rows(self) -> None:
         """Engine and voice, read from config — on start and whenever they change."""
         try:
