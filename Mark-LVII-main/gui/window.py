@@ -168,7 +168,8 @@ class MainWindow(QMainWindow):
         central.setObjectName("KayalRoot")
         central.setStyleSheet(f"""
             QWidget#KayalRoot {{
-                background: {C.BG};
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #071426, stop:0.48 #0a1930, stop:1 #171638);
                 color: {C.WHITE};
             }}
             QToolTip {{
@@ -1469,44 +1470,55 @@ class MainWindow(QMainWindow):
             plugins = []
         valid = [p for p in plugins if p.get("valid")]
         enabled = [p for p in valid if p.get("enabled")]
-        self._apps_count_lbl.setText(f"{len(enabled)} ENABLED  ·  {len(valid)} AVAILABLE")
+        self._apps_count_lbl.setText(
+            f"{4 + len(enabled)} READY  ·  {len(enabled)} PLUGINS ENABLED"
+        )
 
-        if not plugins:
-            empty = QLabel("Your installed Kayal plugins and connected tools will appear here after the assistant initializes.")
-            empty.setWordWrap(True)
-            empty.setFont(px_font(9))
-            empty.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent; padding: 6px;")
-            self._apps_cards_layout.addWidget(empty, 1)
-            return
-
-        for plugin in plugins[:6]:
+        # These are Kayal's real built-in capabilities, not simulated third-party
+        # OAuth connections. External tools appear below only when a plugin is
+        # actually discovered and enabled by the plugin registry.
+        cards = [
+            ("Voice & Chat", "◉", "CORE MODULE", C.PRI),
+            ("Memory", "✧", "CORE MODULE", C.ACC),
+            ("Automation", "⌘", "CORE MODULE", C.PRI),
+            ("Files", "▤", "CORE MODULE", C.ACC),
+        ]
+        for plugin in plugins:
+            if len(cards) >= 7:
+                break
             name = str(plugin.get("name") or "Tool")
             is_valid = bool(plugin.get("valid"))
             is_enabled = bool(plugin.get("enabled")) and is_valid
+            state = ("ENABLED PLUGIN" if is_enabled else
+                     "UNAVAILABLE" if not is_valid else "DISABLED")
+            cards.append((name.replace("_", " ").title(), "✦", state,
+                          C.ACC if is_enabled else C.TEXT_DIM))
+
+        for name, glyph, state_text, tint in cards:
             card = QFrame()
-            card.setMinimumWidth(116)
-            card.setStyleSheet(f"""
-                QFrame {{
-                    background: rgba(255,255,255,18);
-                    border: 1px solid rgba(140,176,234,72);
+            card.setMinimumWidth(88)
+            card.setStyleSheet("""
+                QFrame {
+                    background: rgba(255,255,255,17);
+                    border: 1px solid rgba(145,180,235,76);
                     border-radius: 12px;
-                }}
+                }
             """)
             cv = QVBoxLayout(card)
-            cv.setContentsMargins(10, 7, 10, 7)
-            cv.setSpacing(2)
-            icon = QLabel("✦")
-            icon.setFont(px_font(15, QFont.Weight.Bold))
-            icon.setStyleSheet(f"color: {C.ACC if is_enabled else C.TEXT_DIM}; background: transparent;")
+            cv.setContentsMargins(10, 6, 10, 6)
+            cv.setSpacing(1)
+            icon = QLabel(glyph)
+            icon.setFont(px_font(14, QFont.Weight.Bold))
+            icon.setStyleSheet(f"color: {tint}; background: transparent;")
             cv.addWidget(icon)
-            label = QLabel(name.replace("_", " ").title())
-            label.setFont(px_font(9, QFont.Weight.DemiBold))
+            label = QLabel(name)
+            label.setFont(px_font(8, QFont.Weight.DemiBold))
             label.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
             label.setWordWrap(True)
             cv.addWidget(label)
-            state = QLabel("● Enabled" if is_enabled else ("● Unavailable" if not is_valid else "● Disabled"))
-            state.setFont(px_font(7, QFont.Weight.DemiBold))
-            state.setStyleSheet("color: #71e6c0; background: transparent;" if is_enabled else f"color: {C.TEXT_DIM}; background: transparent;")
+            state = QLabel(state_text)
+            state.setFont(px_font(6, QFont.Weight.Bold, spacing=0.5))
+            state.setStyleSheet(f"color: {tint}; background: transparent;")
             cv.addWidget(state)
             self._apps_cards_layout.addWidget(card, 1)
         self._apps_cards_layout.addStretch(1)
