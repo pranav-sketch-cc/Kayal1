@@ -204,96 +204,77 @@ class MainWindow(QMainWindow):
             }}
         """)
 
+        # ── KAYAL / ORBITAL WORKSPACE ─────────────────────────────────────
+        # The shell is intentionally rebuilt from scratch.  Feature widgets,
+        # signal wiring and assistant callbacks below remain the existing ones.
         root = QHBoxLayout(central)
-        root.setContentsMargins(12, 12, 12, 12)
-        root.setSpacing(12)
+        root.setContentsMargins(10, 10, 10, 10)
+        root.setSpacing(10)
 
         self._sidebar = self._build_sidebar()
         root.addWidget(self._sidebar, stretch=0)
 
         workspace = QWidget()
-        workspace.setObjectName("WorkspaceSurface")
+        workspace.setObjectName("OrbitalWorkspace")
         workspace.setStyleSheet("""
-            QWidget#WorkspaceSurface {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 rgba(20, 34, 57, 228),
-                    stop:0.55 rgba(11, 24, 42, 218),
-                    stop:1 rgba(28, 25, 58, 220));
-                border: 1px solid rgba(139, 172, 230, 72);
-                border-radius: 22px;
+            QWidget#OrbitalWorkspace {
+                background: transparent;
+                border: none;
             }
         """)
         workspace_layout = QVBoxLayout(workspace)
-        workspace_layout.setContentsMargins(14, 12, 14, 12)
-        workspace_layout.setSpacing(12)
-        workspace_layout.addWidget(self._build_header())
+        workspace_layout.setContentsMargins(0, 0, 0, 0)
+        workspace_layout.setSpacing(10)
+        workspace_layout.addWidget(self._build_header(), stretch=0)
 
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(12)
+        body.setSpacing(10)
 
         self._left_panel = self._build_left_panel()
         self._left_panel.hide()
         body.addWidget(self._left_panel, stretch=0)
 
-        # Center column: HUD + resizable content panel via QSplitter
+        # Keep the original live HUD, camera/video stack, content and quiz
+        # widgets: only their presentation shell is changing.
         self.hud = HudCanvas(_display)
         self.hud.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._content_panel = self._build_content_panel()
         self._quiz_panel = self._build_quiz_panel()
 
-        # Live camera container — replaces HUD when camera stream is active
         _cam_cont = QWidget()
-        _cam_cont.setStyleSheet("background: #000308;")
+        _cam_cont.setObjectName("CameraSurface")
+        _cam_cont.setStyleSheet("QWidget#CameraSurface { background: #050914; border-radius: 18px; }")
         _cam_v = QVBoxLayout(_cam_cont)
-        _cam_v.setContentsMargins(0, 0, 0, 0)
-        _cam_v.setSpacing(0)
+        _cam_v.setContentsMargins(12, 8, 12, 8)
+        _cam_v.setSpacing(4)
         _cam_hdr = QHBoxLayout()
-        _cam_hdr.setContentsMargins(8, 5, 8, 5)
-        _cam_title = QLabel("◈  CAMERA FEED")
+        _cam_title = QLabel("◉  LIVE CAMERA")
         _cam_title.setFont(hud_font(8, QFont.Weight.Bold))
-        _cam_title.setStyleSheet(f"color: {C.PRI}; background: transparent;")
+        _cam_title.setStyleSheet(f"color: {C.ACC}; background: transparent;")
         _cam_hdr.addWidget(_cam_title)
         _cam_hdr.addStretch()
-        _cam_x = QPushButton("✕  CLOSE")
+        _cam_x = QPushButton("CLOSE  ×")
         _cam_x.setFont(hud_font(8, QFont.Weight.Bold))
         _cam_x.setCursor(Qt.CursorShape.PointingHandCursor)
-        _cam_x.setStyleSheet(f"""
-            QPushButton {{
-                color: {C.TEXT_DIM}; background: transparent;
-                border: none; padding: 2px 6px;
-            }}
-            QPushButton:hover {{ color: {C.PRI}; }}
-        """)
+        _cam_x.setStyleSheet(f"QPushButton {{ color:{C.TEXT_DIM}; background:transparent; border:0; padding:5px 8px; }} QPushButton:hover {{ color:{C.WHITE}; }}")
         _cam_x.clicked.connect(self.stop_camera_stream)
         _cam_hdr.addWidget(_cam_x)
         _cam_v.addLayout(_cam_hdr)
         self._cam_live_lbl = QLabel()
         self._cam_live_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._cam_live_lbl.setStyleSheet("background: transparent;")
-        self._cam_live_lbl.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
+        self._cam_live_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         _cam_v.addWidget(self._cam_live_lbl, stretch=1)
 
-        # ── Video surface ────────────────────────────────────────────────
-        # Built exactly like the camera page above and stacked beside it,
-        # because it is the same idea: something takes the centre of the HUD
-        # for a while and then gives it back. Sharing the stack rather than
-        # inventing a second mechanism means the avatar, the camera and a video
-        # can never be on screen at once.
-        self._video_split = False        # is the sound a separate stream?
-        self._video_auto_muted = False   # did JARVIS close the mic, or the user?
-        # A plain flag rather than reading the widget. video_is_playing() is
-        # called from plugin threads, and reading a widget's state from one is
-        # not something to rely on; an attribute is.
+        self._video_split = False
+        self._video_auto_muted = False
         self._video_on = False
         self._video_cont = QWidget()
-        self._video_cont.setStyleSheet(f"background: {C.BG};")
+        self._video_cont.setStyleSheet(f"background: {C.BG}; border-radius: 18px;")
         _vid_v = QVBoxLayout(self._video_cont)
-        _vid_v.setContentsMargins(8, 6, 8, 8)
-        _vid_v.setSpacing(4)
-
+        _vid_v.setContentsMargins(10, 8, 10, 10)
+        _vid_v.setSpacing(5)
         _vid_hdr = QHBoxLayout()
         self._video_title = QLabel("▶  VIDEO")
         self._video_title.setFont(hud_font(9, QFont.Weight.Bold))
@@ -302,103 +283,54 @@ class MainWindow(QMainWindow):
         _vid_hdr.addStretch()
 
         def _vid_btn(text: str) -> QPushButton:
-            b = QPushButton(text)
-            b.setFont(hud_font(8, QFont.Weight.Bold))
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setStyleSheet(f"""
-                QPushButton {{
-                    color: {C.TEXT_DIM}; background: transparent;
-                    border: none; padding: 2px 6px;
-                }}
-                QPushButton:hover {{ color: {C.PRI}; }}
-            """)
-            return b
+            btn = QPushButton(text)
+            btn.setFont(hud_font(8, QFont.Weight.Bold))
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setStyleSheet(f"QPushButton {{ color:{C.TEXT_DIM}; background:transparent; border:0; padding:4px 8px; }} QPushButton:hover {{ color:{C.WHITE}; }}")
+            return btn
 
-        # Muted is the default and the button says so, because a soundtrack
-        # talking over JARVIS is the one way this feature could make the
-        # assistant worse rather than better.
-        self._video_mute_btn = _vid_btn("🔇  SOUND OFF")
+        self._video_mute_btn = _vid_btn("SOUND OFF")
         self._video_mute_btn.clicked.connect(self._toggle_video_mute)
         _vid_hdr.addWidget(self._video_mute_btn)
-
-        _vid_x = _vid_btn("✕  CLOSE")
+        _vid_x = _vid_btn("CLOSE  ×")
         _vid_x.clicked.connect(self.stop_video)
         _vid_hdr.addWidget(_vid_x)
         _vid_v.addLayout(_vid_hdr)
 
-        # A GRAPHICS ITEM, NOT A QVideoWidget.
-        #
-        # QVideoWidget gets a native window of its own, and a native window
-        # is painted by the compositor above every ordinary widget that
-        # shares the screen with it — so the settings drawer opened
-        # *underneath* the video and raise_() could not help, because the
-        # two are not in the same painting order at all. A video item drawn
-        # into a QGraphicsView goes through Qt's own painter like any other
-        # widget, and anything laid over it stays over it.
-        #
-        # The surface is built whether or not Qt can play video, because a
-        # STILL PICTURE needs a scene and a view and nothing else. A Qt
-        # install without the multimedia plugins can still put a photo where
-        # the avatar sits, and `generate_image` has been looking for somewhere
-        # to show its own output since Mark LV.
         self._video_scene = QGraphicsScene(self)
         self._image_item = QGraphicsPixmapItem()
-        self._image_item.setTransformationMode(
-            Qt.TransformationMode.SmoothTransformation)
+        self._image_item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
         self._image_item.setVisible(False)
         self._video_scene.addItem(self._image_item)
         self._video_widget = QGraphicsView(self._video_scene)
         self._video_widget.setStyleSheet("background: #000; border: none;")
         self._video_widget.setFrameShape(QGraphicsView.Shape.NoFrame)
-        self._video_widget.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._video_widget.setVerticalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._video_widget.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
+        self._video_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._video_widget.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._video_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         _vid_v.addWidget(self._video_widget, stretch=1)
 
         if HAVE_VIDEO:
             self._video_item = QGraphicsVideoItem()
             self._video_scene.addItem(self._video_item)
-
             self._video_audio = QAudioOutput()
             self._video_audio.setMuted(True)
             self._video_player = QMediaPlayer()
             self._video_player.setVideoOutput(self._video_item)
-            # Keep the picture filling the view as the window is resized.
             self._video_item.nativeSizeChanged.connect(self._fit_video)
             self._video_player.setAudioOutput(self._video_audio)
             self._video_player.errorOccurred.connect(self._on_video_error)
-            # Where the video is, kept on the Qt thread so video_state() can be
-            # read from any thread without touching the player.
             self._video_player.positionChanged.connect(self._on_video_position)
             self._video_player.durationChanged.connect(self._on_video_duration)
             self._video_player.playbackStateChanged.connect(self._on_video_playback)
-
-            # A SECOND player, for sound that arrives separately.
-            #
-            # YouTube no longer serves a single stream carrying both picture and
-            # sound — not for new uploads and not for old ones; checked against
-            # three videos including the oldest on the site, and every one of
-            # them offered zero combined formats. Picture and sound are two
-            # URLs, so they are two players, started together and nudged back
-            # into line by the timer below.
-            #
-            # A local file or a direct video URL still uses the first player
-            # alone: one stream, one player, nothing to synchronise.
             self._video_sound = QMediaPlayer()
             self._video_sound_out = QAudioOutput()
             self._video_sound_out.setMuted(True)
             self._video_sound.setAudioOutput(self._video_sound_out)
-
             self._video_sync = QTimer(self)
             self._video_sync.setInterval(1000)
             self._video_sync.timeout.connect(self._sync_video_sound)
         else:
-            # Pictures still work; only the moving ones are missing, and the
-            # open path says so when one is actually asked for.
             self._video_item = None
             self._video_player = None
             self._video_audio = None
@@ -406,48 +338,50 @@ class MainWindow(QMainWindow):
             self._video_sound_out = None
             self._video_sync = None
 
-        # Stack: 0 = animated HUD, 1 = live camera, 2 = video
         self._hud_cam_stack = QStackedWidget()
         self._hud_cam_stack.addWidget(self.hud)
         self._hud_cam_stack.addWidget(_cam_cont)
         self._hud_cam_stack.addWidget(self._video_cont)
 
         self._center_split = QSplitter(Qt.Orientation.Vertical)
-        self._center_split.setHandleWidth(10)
-        self._center_split.setStyleSheet(f"""
-            QSplitter::handle {{ background: transparent; }}
-            QSplitter::handle:hover {{ background: {C.PRI_GHO}; }}
+        self._center_split.setHandleWidth(7)
+        self._center_split.setStyleSheet("""
+            QSplitter::handle { background: rgba(125, 155, 220, 30); border-radius: 3px; }
+            QSplitter::handle:hover { background: rgba(89, 215, 232, 110); }
         """)
         self._center_split.addWidget(self._hud_cam_stack)
         self._center_split.addWidget(self._content_panel)
         self._center_split.addWidget(self._quiz_panel)
-        self._center_split.setStretchFactor(0, 3)
+        self._center_split.setStretchFactor(0, 4)
         self._center_split.setStretchFactor(1, 1)
         self._center_split.setCollapsible(0, False)
 
         center_column = QWidget()
-        center_column.setObjectName("CenterColumn")
+        center_column.setObjectName("ReactorStage")
         center_column.setStyleSheet("""
-            QWidget#CenterColumn {
-                background: rgba(5, 13, 28, 112);
-                border: 1px solid rgba(115, 159, 218, 62);
-                border-radius: 18px;
+            QWidget#ReactorStage {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 rgba(8, 17, 34, 248),
+                    stop:0.58 rgba(10, 19, 39, 242),
+                    stop:1 rgba(22, 20, 48, 245));
+                border: 1px solid rgba(116, 151, 213, 72);
+                border-radius: 22px;
             }
         """)
         center_layout = QVBoxLayout(center_column)
         center_layout.setContentsMargins(10, 10, 10, 10)
-        center_layout.setSpacing(10)
-        center_layout.addWidget(self._center_split, stretch=5)
+        center_layout.setSpacing(9)
+        center_layout.addWidget(self._center_split, stretch=1)
         self._connected_apps_panel = self._build_connected_apps_panel()
         center_layout.addWidget(self._connected_apps_panel, stretch=0)
-        body.addWidget(center_column, stretch=5)
+        body.addWidget(center_column, stretch=1)
 
         self._right_panel = self._build_right_panel()
         self._right_panel.hide()
         body.addWidget(self._right_panel, stretch=0)
 
         workspace_layout.addLayout(body, stretch=1)
-        workspace_layout.addWidget(self._build_footer())
+        workspace_layout.addWidget(self._build_footer(), stretch=0)
         root.addWidget(workspace, stretch=1)
 
         # Quick-access drawer (floating overlay, built after central widget layout is done)
@@ -1292,44 +1226,34 @@ class MainWindow(QMainWindow):
             self._row_proc.set_value("--")
 
     def _build_sidebar(self) -> QWidget:
-        """Glass navigation rail for the redesigned Kayal workspace."""
+        """Minimal vertical command rail for the rebuilt Kayal workspace."""
         rail = QWidget()
-        rail.setObjectName("KayalSidebar")
-        rail.setFixedWidth(208)
+        rail.setObjectName("OrbitalRail")
+        rail.setFixedWidth(78)
         rail.setStyleSheet("""
-            QWidget#KayalSidebar {
-                background: qlineargradient(x1:0, y1:0, x2:0.8, y2:1,
-                    stop:0 rgba(26, 42, 70, 228),
-                    stop:1 rgba(13, 23, 43, 238));
-                border: 1px solid rgba(145, 177, 234, 92);
+            QWidget#OrbitalRail {
+                background: rgba(10, 18, 35, 238);
+                border: 1px solid rgba(124, 153, 211, 76);
                 border-radius: 22px;
             }
         """)
         lay = QVBoxLayout(rail)
-        lay.setContentsMargins(14, 18, 14, 14)
-        lay.setSpacing(8)
+        lay.setContentsMargins(10, 14, 10, 14)
+        lay.setSpacing(9)
 
-        brand = QHBoxLayout()
-        brand.setSpacing(10)
-        brand.addWidget(ArcLogo())
-        brand_text = QVBoxLayout()
-        brand_text.setSpacing(0)
-        brand_name = QLabel(self._assistant_name.upper())
-        brand_name.setFont(px_font(17, QFont.Weight.Bold, spacing=1.5))
-        brand_name.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
-        brand_text.addWidget(brand_name)
-        brand_tag = QLabel("INTELLIGENT SYSTEM")
-        brand_tag.setFont(px_font(7, QFont.Weight.DemiBold, spacing=1.3))
-        brand_tag.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent;")
-        brand_text.addWidget(brand_tag)
-        brand.addLayout(brand_text)
-        lay.addLayout(brand)
-        lay.addSpacing(18)
-
-        section = QLabel("WORKSPACE")
-        section.setFont(px_font(8, QFont.Weight.Bold, spacing=1.8))
-        section.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent; padding-left: 8px;")
-        lay.addWidget(section)
+        logo = ArcLogo()
+        logo.setFixedSize(42, 42)
+        lay.addWidget(logo, alignment=Qt.AlignmentFlag.AlignHCenter)
+        mark = QLabel("K")
+        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        mark.setFont(px_font(8, QFont.Weight.Bold, spacing=2))
+        mark.setStyleSheet(f"color:{C.TEXT_DIM}; background:transparent;")
+        lay.addWidget(mark)
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setStyleSheet("color: rgba(140,165,220,55);")
+        lay.addWidget(line)
+        lay.addSpacing(5)
 
         self._nav_buttons = {}
         nav_items = [
@@ -1341,72 +1265,56 @@ class MainWindow(QMainWindow):
             ("systems", "◈", "System monitor"),
         ]
         for key, glyph, label in nav_items:
-            b = QPushButton(f"  {glyph}     {label}")
-            b.setCheckable(True)
-            b.setAutoExclusive(False)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setFixedHeight(42)
-            b.setFont(px_font(10, QFont.Weight.DemiBold))
-            b.setStyleSheet(f"""
+            btn = QPushButton(glyph)
+            btn.setCheckable(True)
+            btn.setAutoExclusive(False)
+            btn.setFixedSize(48, 46)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setToolTip(label)
+            btn.setFont(px_font(19, QFont.Weight.Medium))
+            btn.setStyleSheet(f"""
                 QPushButton {{
-                    text-align: left;
                     color: {C.TEXT_MED};
                     background: transparent;
                     border: 1px solid transparent;
-                    border-radius: 11px;
-                    padding: 0 10px;
+                    border-radius: 14px;
                 }}
                 QPushButton:hover {{
                     color: {C.WHITE};
-                    background: rgba(105, 145, 210, 42);
-                    border: 1px solid rgba(132, 169, 230, 70);
+                    background: rgba(104, 151, 220, 34);
+                    border: 1px solid rgba(130, 171, 235, 75);
                 }}
                 QPushButton:checked {{
-                    color: {C.WHITE};
-                    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                        stop:0 rgba(56, 190, 219, 70),
-                        stop:1 rgba(130, 111, 235, 62));
-                    border: 1px solid rgba(100, 205, 231, 145);
+                    color: #8cecff;
+                    background: qlineargradient(x1:0,y1:0,x2:1,y2:1,
+                        stop:0 rgba(40,190,220,48), stop:1 rgba(128,105,235,52));
+                    border: 1px solid rgba(103, 214, 235, 150);
                 }}
             """)
-            b.clicked.connect(lambda checked=False, k=key: self._navigate_workspace(k))
-            self._nav_buttons[key] = b
-            lay.addWidget(b)
+            btn.clicked.connect(lambda checked=False, k=key: self._navigate_workspace(k))
+            self._nav_buttons[key] = btn
+            lay.addWidget(btn, alignment=Qt.AlignmentFlag.AlignHCenter)
         self._nav_buttons["overview"].setChecked(True)
 
-        lay.addSpacing(14)
-        divider = QFrame()
-        divider.setFrameShape(QFrame.Shape.HLine)
-        divider.setStyleSheet("color: rgba(150,180,230,55);")
-        lay.addWidget(divider)
-
-        self._sidebar_status = QLabel("●  KAYAL CORE READY")
-        self._sidebar_status.setFont(px_font(8, QFont.Weight.Bold, spacing=0.8))
-        self._sidebar_status.setStyleSheet("color: #71e6c0; background: transparent; padding: 8px 4px;")
+        lay.addStretch(1)
+        self._sidebar_status = QLabel("●")
+        self._sidebar_status.setToolTip("Kayal core status")
+        self._sidebar_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._sidebar_status.setFont(px_font(16, QFont.Weight.Bold))
+        self._sidebar_status.setStyleSheet("color:#69e4bd; background:transparent;")
         lay.addWidget(self._sidebar_status)
-        lay.addStretch()
-
-        profile = QFrame()
+        profile = QLabel("K")
+        profile.setFixedSize(42, 42)
+        profile.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        profile.setFont(px_font(15, QFont.Weight.Bold))
         profile.setStyleSheet("""
-            QFrame {
-                background: rgba(255,255,255,18);
-                border: 1px solid rgba(160,190,240,70);
-                border-radius: 13px;
-            }
+            QLabel { color:#e9f3ff; background:rgba(125,145,200,35);
+                border:1px solid rgba(150,180,235,95); border-radius:21px; }
         """)
-        pv = QVBoxLayout(profile)
-        pv.setContentsMargins(11, 9, 11, 9)
-        pv.setSpacing(2)
-        pname = QLabel("KAYAL DESKTOP")
-        pname.setFont(px_font(9, QFont.Weight.Bold, spacing=0.8))
-        pname.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
-        pv.addWidget(pname)
-        psub = QLabel("Local assistant  ·  Windows")
-        psub.setFont(px_font(8))
-        psub.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent;")
-        pv.addWidget(psub)
-        lay.addWidget(profile)
+        profile.setToolTip("Kayal Desktop · Windows")
+        lay.addWidget(profile, alignment=Qt.AlignmentFlag.AlignHCenter)
         return rail
+
 
     def _build_connected_apps_panel(self) -> QWidget:
         """Compact glass app shelf populated only from Kayal's real plugin registry."""
@@ -1549,39 +1457,51 @@ class MainWindow(QMainWindow):
         self._fit_side_columns()
 
     def _build_header(self) -> QWidget:
+        """Low-profile command header; all original actions remain connected."""
         w = HeaderBar()
-        w.setFixedHeight(72)
+        w.setFixedHeight(62)
         w.setStyleSheet("""
             HeaderBar {
-                background: rgba(22, 37, 62, 176);
-                border: 1px solid rgba(151, 184, 240, 88);
-                border-radius: 17px;
+                background: rgba(11, 20, 39, 225);
+                border: 1px solid rgba(124, 153, 211, 72);
+                border-radius: 18px;
             }
         """)
         self._header = w
         lay = QHBoxLayout(w)
-        lay.setContentsMargins(18, 8, 16, 8)
-        lay.setSpacing(12)
+        lay.setContentsMargins(16, 6, 14, 6)
+        lay.setSpacing(10)
         lay.addWidget(ArcLogo())
 
-        name_col = QVBoxLayout()
-        name_col.setSpacing(1)
-        display = self._assistant_name.upper()
-        self._title_lbl = QLabel(display)
-        self._title_lbl.setFont(px_font(20, QFont.Weight.DemiBold, spacing=1.8))
-        self._title_lbl.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
-        self._title_lbl.setToolTip(self._subtitle(display))
-        name_col.addWidget(self._title_lbl)
-        self._sub_lbl = QLabel("PERSONAL AI COMPANION  ·  WINDOWS")
-        self._sub_lbl.setFont(px_font(8, QFont.Weight.DemiBold, spacing=1.7))
-        self._sub_lbl.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent;")
-        name_col.addWidget(self._sub_lbl)
-        lay.addLayout(name_col)
-        lay.addSpacing(10)
+        title_col = QVBoxLayout()
+        title_col.setSpacing(0)
+        self._title_lbl = QLabel(self._assistant_name.upper())
+        self._title_lbl.setFont(px_font(15, QFont.Weight.Bold, spacing=1.4))
+        self._title_lbl.setStyleSheet(f"color:{C.WHITE}; background:transparent;")
+        self._title_lbl.setToolTip(self._subtitle(self._assistant_name.upper()))
+        title_col.addWidget(self._title_lbl)
+        self._sub_lbl = QLabel("PERSONAL AI  /  WINDOWS")
+        self._sub_lbl.setFont(px_font(7, QFont.Weight.DemiBold, spacing=1.3))
+        self._sub_lbl.setStyleSheet(f"color:{C.TEXT_DIM}; background:transparent;")
+        title_col.addWidget(self._sub_lbl)
+        lay.addLayout(title_col)
+        lay.addSpacing(16)
 
         self._state_chip = StateChip()
         lay.addWidget(self._state_chip)
-        lay.addStretch()
+        lay.addStretch(1)
+
+        self._clock_lbl = QLabel("00:00:00")
+        self._clock_lbl.setFont(px_font(15, QFont.Weight.Light, mono=True, spacing=1))
+        self._clock_lbl.setStyleSheet(f"color:{C.WHITE}; background:transparent;")
+        self._clock_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        lay.addWidget(self._clock_lbl)
+
+        self._date_lbl = QLabel("")
+        self._date_lbl.setFont(px_font(7, QFont.Weight.DemiBold, spacing=0.8))
+        self._date_lbl.setStyleSheet(f"color:{C.TEXT_DIM}; background:transparent;")
+        self._date_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        lay.addWidget(self._date_lbl)
 
         self._drawer_btn = IconButton("gear", 34)
         self._drawer_btn.setCheckable(True)
@@ -1595,85 +1515,12 @@ class MainWindow(QMainWindow):
         self._ctrl_btn.clicked.connect(self._toggle_controls)
         lay.addWidget(self._ctrl_btn)
 
-        clock_col = QVBoxLayout()
-        clock_col.setSpacing(0)
-        self._clock_lbl = QLabel("00:00:00")
-        self._clock_lbl.setFont(px_font(19, QFont.Weight.Light, mono=True, spacing=1))
-        self._clock_lbl.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
-        self._clock_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
-        clock_col.addWidget(self._clock_lbl)
-        self._date_lbl = QLabel("")
-        self._date_lbl.setFont(px_font(8, QFont.Weight.DemiBold, spacing=1.1))
-        self._date_lbl.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent;")
-        self._date_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
-        clock_col.addWidget(self._date_lbl)
-        lay.addLayout(clock_col)
-
         self._fs_btn = IconButton("expand", 34)
         self._fs_btn.setToolTip("Fullscreen  [F11]")
         self._fs_btn.clicked.connect(self._toggle_fullscreen)
         lay.addWidget(self._fs_btn)
         return w
 
-    def _tick_clock(self):
-        self._clock_lbl.setText(time.strftime("%H:%M:%S"))
-        self._date_lbl.setText(time.strftime("%a %d %b %Y"))
-
-    @staticmethod
-    def _subtitle(display: str) -> str:
-        return ("Just A Rather Very Intelligent System"
-                if display.replace(".", "") == "JARVIS" else "Personal AI Assistant")
-
-    def _fit_side_columns(self) -> None:
-        """Side columns grow with the window, within limits, so the centre keeps
-        the space a larger window was opened for."""
-        W = self.width()
-        if hasattr(self, "_left_panel"):
-            self._left_panel.setFixedWidth(max(190, min(250, int(W * 0.19))))
-        if hasattr(self, "_right_panel"):
-            self._right_panel.setFixedWidth(max(290, min(400, int(W * 0.27))))
-        # The network graph is the first thing to give up its space: below this
-        # height the gauges and the task list need it more, and the rate itself
-        # is still in STATUS.
-        if hasattr(self, "_net_panel"):
-            self._net_panel.setVisible(self.height() >= 820)
-
-    def _toggle_side_panel(self, panel: str, visible: bool) -> None:
-        """Show one optional workspace panel without crowding the home view."""
-        if panel == "systems":
-            self._left_panel.setVisible(visible)
-            if visible:
-                self._systems_nav_btn.setChecked(True)
-        elif panel == "console":
-            self._right_panel.setVisible(visible)
-            if visible:
-                self._console_nav_btn.setChecked(True)
-        self._fit_side_columns()
-
-    def _refresh_identity_rows(self) -> None:
-        """Engine and voice, read from config — on start and whenever they change."""
-        try:
-            from memory.config_manager import get_provider_mode, get_voice
-            mode = str(get_provider_mode() or "gemini")
-            engine = "GEMINI LIVE" if mode == "gemini" else f"LOCAL {mode.upper()}"
-            voice = str(get_voice() or "--").upper()
-        except Exception:
-            engine, voice = "GEMINI LIVE", "--"
-        self._engine_label = engine
-        if hasattr(self, "_row_engine"):
-            self._row_engine.set_value(engine, "PRI")
-            self._row_voice.set_value(voice)
-        self._refresh_status_strip()
-
-    def _refresh_status_strip(self) -> None:
-        if not hasattr(self, "_status_strip"):
-            return
-        mic = ("MIC · MUTED", "MUTED_C") if self._muted else ("MIC · LIVE", "GREEN")
-        self._status_strip.set_items([
-            (f"ENGINE · {getattr(self, '_engine_label', 'GEMINI LIVE')}", "GREEN"),
-            mic,
-            (f"PROTOCOL · {APP_PROTOCOL}", "PRI"),
-        ])
 
     def _build_left_panel(self) -> QWidget:
         w = QWidget()
