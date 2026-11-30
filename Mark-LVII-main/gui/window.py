@@ -1478,7 +1478,7 @@ class MainWindow(QMainWindow):
         self._title_lbl = QLabel(self._assistant_name.upper())
         self._title_lbl.setFont(px_font(15, QFont.Weight.Bold, spacing=1.4))
         self._title_lbl.setStyleSheet(f"color:{C.WHITE}; background:transparent;")
-        self._title_lbl.setToolTip(self._subtitle(self._assistant_name.upper()))
+        self._title_lbl.setToolTip("Kayal personal AI assistant")
         title_col.addWidget(self._title_lbl)
         self._sub_lbl = QLabel("PERSONAL AI  /  WINDOWS")
         self._sub_lbl.setFont(px_font(7, QFont.Weight.DemiBold, spacing=1.3))
@@ -2832,7 +2832,7 @@ class MainWindow(QMainWindow):
         display = self._assistant_name.upper()
         self.setWindowTitle(f"{display} — {APP_VERSION}")
         self._title_lbl.setText(display)
-        self._title_lbl.setToolTip(self._subtitle(display))
+        self._title_lbl.setToolTip("Kayal personal AI assistant")
         self._log._ai_name_lc = self._assistant_name.lower()
         self.hud._assistant_name = display
 
