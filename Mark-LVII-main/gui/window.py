@@ -1522,6 +1522,31 @@ class MainWindow(QMainWindow):
         return w
 
 
+    def _refresh_identity_rows(self) -> None:
+        """Engine and voice, read from config — on start and whenever they change."""
+        try:
+            from memory.config_manager import get_provider_mode, get_voice
+            mode = str(get_provider_mode() or "gemini")
+            engine = "GEMINI LIVE" if mode == "gemini" else f"LOCAL {mode.upper()}"
+            voice = str(get_voice() or "--").upper()
+        except Exception:
+            engine, voice = "GEMINI LIVE", "--"
+        self._engine_label = engine
+        if hasattr(self, "_row_engine"):
+            self._row_engine.set_value(engine, "PRI")
+            self._row_voice.set_value(voice)
+        self._refresh_status_strip()
+
+    def _refresh_status_strip(self) -> None:
+        if not hasattr(self, "_status_strip"):
+            return
+        mic = ("MIC · MUTED", "MUTED_C") if self._muted else ("MIC · LIVE", "GREEN")
+        self._status_strip.set_items([
+            (f"ENGINE · {getattr(self, '_engine_label', 'GEMINI LIVE')}", "GREEN"),
+            mic,
+            (f"PROTOCOL · {APP_PROTOCOL}", "PRI"),
+        ])
+
     def _build_left_panel(self) -> QWidget:
         w = QWidget()
         w.setStyleSheet("background: transparent;")
