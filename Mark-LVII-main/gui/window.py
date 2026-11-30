@@ -203,13 +203,32 @@ class MainWindow(QMainWindow):
             }}
         """)
 
-        root = QVBoxLayout(central)
-        root.setContentsMargins(14, 12, 14, 10)
-        root.setSpacing(10)
-        root.addWidget(self._build_header())
+        root = QHBoxLayout(central)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(12)
+
+        self._sidebar = self._build_sidebar()
+        root.addWidget(self._sidebar, stretch=0)
+
+        workspace = QWidget()
+        workspace.setObjectName("WorkspaceSurface")
+        workspace.setStyleSheet("""
+            QWidget#WorkspaceSurface {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 rgba(20, 34, 57, 228),
+                    stop:0.55 rgba(11, 24, 42, 218),
+                    stop:1 rgba(28, 25, 58, 220));
+                border: 1px solid rgba(139, 172, 230, 72);
+                border-radius: 22px;
+            }
+        """)
+        workspace_layout = QVBoxLayout(workspace)
+        workspace_layout.setContentsMargins(14, 12, 14, 12)
+        workspace_layout.setSpacing(12)
+        workspace_layout.addWidget(self._build_header())
 
         body = QHBoxLayout()
-        body.setContentsMargins(4, 4, 4, 4)
+        body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(12)
 
         self._left_panel = self._build_left_panel()
@@ -404,14 +423,31 @@ class MainWindow(QMainWindow):
         self._center_split.setStretchFactor(0, 3)
         self._center_split.setStretchFactor(1, 1)
         self._center_split.setCollapsible(0, False)
-        body.addWidget(self._center_split, stretch=5)
+
+        center_column = QWidget()
+        center_column.setObjectName("CenterColumn")
+        center_column.setStyleSheet("""
+            QWidget#CenterColumn {
+                background: rgba(5, 13, 28, 112);
+                border: 1px solid rgba(115, 159, 218, 62);
+                border-radius: 18px;
+            }
+        """)
+        center_layout = QVBoxLayout(center_column)
+        center_layout.setContentsMargins(10, 10, 10, 10)
+        center_layout.setSpacing(10)
+        center_layout.addWidget(self._center_split, stretch=5)
+        self._connected_apps_panel = self._build_connected_apps_panel()
+        center_layout.addWidget(self._connected_apps_panel, stretch=0)
+        body.addWidget(center_column, stretch=5)
 
         self._right_panel = self._build_right_panel()
         self._right_panel.hide()
         body.addWidget(self._right_panel, stretch=0)
 
-        root.addLayout(body, stretch=1)
-        root.addWidget(self._build_footer())
+        workspace_layout.addLayout(body, stretch=1)
+        workspace_layout.addWidget(self._build_footer())
+        root.addWidget(workspace, stretch=1)
 
         # Quick-access drawer (floating overlay, built after central widget layout is done)
         self._quick_drawer = self._build_quick_drawer()
@@ -1254,112 +1290,314 @@ class MainWindow(QMainWindow):
         except Exception:
             self._row_proc.set_value("--")
 
-    def _build_header(self) -> QWidget:
-        w = HeaderBar()
-        w.setFixedHeight(66)
-        w.setStyleSheet(f"""
-            HeaderBar {{
-                background: {C.PANEL};
-                border: 1px solid {C.BORDER};
-                border-radius: 15px;
-            }}
+    def _build_sidebar(self) -> QWidget:
+        """Glass navigation rail for the redesigned Kayal workspace."""
+        rail = QWidget()
+        rail.setObjectName("KayalSidebar")
+        rail.setFixedWidth(208)
+        rail.setStyleSheet("""
+            QWidget#KayalSidebar {
+                background: qlineargradient(x1:0, y1:0, x2:0.8, y2:1,
+                    stop:0 rgba(26, 42, 70, 228),
+                    stop:1 rgba(13, 23, 43, 238));
+                border: 1px solid rgba(145, 177, 234, 92);
+                border-radius: 22px;
+            }
         """)
-        self._header = w
-        lay = QHBoxLayout(w)
-        lay.setContentsMargins(14, 6, 14, 8)
-        lay.setSpacing(10)
-        lay.addWidget(ArcLogo())
+        lay = QVBoxLayout(rail)
+        lay.setContentsMargins(14, 18, 14, 14)
+        lay.setSpacing(8)
 
-        name_col = QVBoxLayout()
-        name_col.setSpacing(0)
-        display = self._assistant_name.upper()
-        self._title_lbl = QLabel(display)
-        self._title_lbl.setFont(px_font(19, QFont.Weight.Light, spacing=3.5))
-        self._title_lbl.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
-        self._title_lbl.setToolTip(self._subtitle(display))
-        name_col.addWidget(self._title_lbl)
-        self._sub_lbl = QLabel(f"{APP_VERSION}  ·  PERSONAL AI SYSTEM")
-        self._sub_lbl.setFont(px_font(9, QFont.Weight.DemiBold, spacing=2.2))
-        self._sub_lbl.setStyleSheet(f"color: {C.PRI_DIM}; background: transparent;")
-        name_col.addWidget(self._sub_lbl)
-        lay.addLayout(name_col)
+        brand = QHBoxLayout()
+        brand.setSpacing(10)
+        brand.addWidget(ArcLogo())
+        brand_text = QVBoxLayout()
+        brand_text.setSpacing(0)
+        brand_name = QLabel(self._assistant_name.upper())
+        brand_name.setFont(px_font(17, QFont.Weight.Bold, spacing=1.5))
+        brand_name.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
+        brand_text.addWidget(brand_name)
+        brand_tag = QLabel("INTELLIGENT SYSTEM")
+        brand_tag.setFont(px_font(7, QFont.Weight.DemiBold, spacing=1.3))
+        brand_tag.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent;")
+        brand_text.addWidget(brand_tag)
+        brand.addLayout(brand_text)
+        lay.addLayout(brand)
         lay.addSpacing(18)
 
-        # Side workspaces stay tucked away until requested. This keeps the
-        # assistant's neural core and conversation as the visual focus instead
-        # of showing every diagnostic and utility panel at once.
-        def _workspace_button(label: str, tooltip: str) -> QPushButton:
-            button = QPushButton(label)
-            button.setCheckable(True)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            button.setFont(px_font(9, QFont.Weight.DemiBold, spacing=1.2))
-            button.setStyleSheet(f"""
+        section = QLabel("WORKSPACE")
+        section.setFont(px_font(8, QFont.Weight.Bold, spacing=1.8))
+        section.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent; padding-left: 8px;")
+        lay.addWidget(section)
+
+        self._nav_buttons = {}
+        nav_items = [
+            ("overview", "⌂", "Overview"),
+            ("talk", "◉", "Talk to Kayal"),
+            ("apps", "▦", "Connected apps"),
+            ("automations", "⌘", "Automations"),
+            ("files", "▤", "Files"),
+            ("systems", "◈", "System monitor"),
+        ]
+        for key, glyph, label in nav_items:
+            b = QPushButton(f"  {glyph}     {label}")
+            b.setCheckable(True)
+            b.setAutoExclusive(False)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFixedHeight(42)
+            b.setFont(px_font(10, QFont.Weight.DemiBold))
+            b.setStyleSheet(f"""
                 QPushButton {{
-                    color: {C.TEXT_DIM};
+                    text-align: left;
+                    color: {C.TEXT_MED};
                     background: transparent;
-                    border: 1px solid {C.BORDER};
-                    border-radius: 10px;
-                    padding: 7px 12px;
-                }}
-                QPushButton:checked {{
-                    color: {C.WHITE};
-                    background: {C.PRI_GHO};
-                    border: 1px solid {C.PRI};
+                    border: 1px solid transparent;
+                    border-radius: 11px;
+                    padding: 0 10px;
                 }}
                 QPushButton:hover {{
                     color: {C.WHITE};
-                    border-color: {C.PRI_DIM};
+                    background: rgba(105, 145, 210, 42);
+                    border: 1px solid rgba(132, 169, 230, 70);
+                }}
+                QPushButton:checked {{
+                    color: {C.WHITE};
+                    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                        stop:0 rgba(56, 190, 219, 70),
+                        stop:1 rgba(130, 111, 235, 62));
+                    border: 1px solid rgba(100, 205, 231, 145);
                 }}
             """)
-            button.setToolTip(tooltip)
-            return button
+            b.clicked.connect(lambda checked=False, k=key: self._navigate_workspace(k))
+            self._nav_buttons[key] = b
+            lay.addWidget(b)
+        self._nav_buttons["overview"].setChecked(True)
 
-        self._systems_nav_btn = _workspace_button("SYSTEMS", "Show system metrics and background activity")
-        self._systems_nav_btn.clicked.connect(
-            lambda checked: self._toggle_side_panel("systems", checked))
-        lay.addWidget(self._systems_nav_btn)
+        lay.addSpacing(14)
+        divider = QFrame()
+        divider.setFrameShape(QFrame.Shape.HLine)
+        divider.setStyleSheet("color: rgba(150,180,230,55);")
+        lay.addWidget(divider)
 
-        self._console_nav_btn = _workspace_button("CONSOLE", "Show conversation log and command controls")
-        self._console_nav_btn.clicked.connect(
-            lambda checked: self._toggle_side_panel("console", checked))
-        lay.addWidget(self._console_nav_btn)
-
-        # Two drawers, and the split is by how often a thing is touched: the
-        # ones you set once behind the gear, the everyday switches behind the
-        # sliders. Separating them is what keeps each list short enough to
-        # read at a glance.
-        self._drawer_btn = IconButton("gear", 32)
-        self._drawer_btn.setCheckable(True)
-        self._drawer_btn.setToolTip("Setup — things you set once")
-        self._drawer_btn.clicked.connect(self._toggle_drawer)
-        lay.addWidget(self._drawer_btn)
-        self._ctrl_btn = IconButton("sliders", 32)
-        self._ctrl_btn.setCheckable(True)
-        self._ctrl_btn.setToolTip("Controls — the everyday switches")
-        self._ctrl_btn.clicked.connect(self._toggle_controls)
-        lay.addWidget(self._ctrl_btn)
+        self._sidebar_status = QLabel("●  KAYAL CORE READY")
+        self._sidebar_status.setFont(px_font(8, QFont.Weight.Bold, spacing=0.8))
+        self._sidebar_status.setStyleSheet("color: #71e6c0; background: transparent; padding: 8px 4px;")
+        lay.addWidget(self._sidebar_status)
         lay.addStretch()
+
+        profile = QFrame()
+        profile.setStyleSheet("""
+            QFrame {
+                background: rgba(255,255,255,18);
+                border: 1px solid rgba(160,190,240,70);
+                border-radius: 13px;
+            }
+        """)
+        pv = QVBoxLayout(profile)
+        pv.setContentsMargins(11, 9, 11, 9)
+        pv.setSpacing(2)
+        pname = QLabel("KAYAL DESKTOP")
+        pname.setFont(px_font(9, QFont.Weight.Bold, spacing=0.8))
+        pname.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
+        pv.addWidget(pname)
+        psub = QLabel("Local assistant  ·  Windows")
+        psub.setFont(px_font(8))
+        psub.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent;")
+        pv.addWidget(psub)
+        lay.addWidget(profile)
+        return rail
+
+    def _build_connected_apps_panel(self) -> QWidget:
+        """Compact glass app shelf populated only from Kayal's real plugin registry."""
+        panel = QFrame()
+        panel.setObjectName("ConnectedAppsShelf")
+        panel.setMaximumHeight(164)
+        panel.setStyleSheet("""
+            QFrame#ConnectedAppsShelf {
+                background: rgba(23, 38, 63, 174);
+                border: 1px solid rgba(140, 176, 234, 82);
+                border-radius: 17px;
+            }
+        """)
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(14, 10, 14, 10)
+        outer.setSpacing(8)
+        head = QHBoxLayout()
+        title = QLabel("CONNECTED APPS & TOOLS")
+        title.setFont(px_font(9, QFont.Weight.Bold, spacing=1.5))
+        title.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
+        head.addWidget(title)
+        self._apps_count_lbl = QLabel("LOADING")
+        self._apps_count_lbl.setFont(px_font(8, QFont.Weight.DemiBold, spacing=1))
+        self._apps_count_lbl.setStyleSheet(f"color: {C.PRI}; background: transparent;")
+        head.addWidget(self._apps_count_lbl)
+        head.addStretch()
+        manage = QPushButton("Manage  ↗")
+        manage.setCursor(Qt.CursorShape.PointingHandCursor)
+        manage.setFont(px_font(8, QFont.Weight.DemiBold))
+        manage.setStyleSheet(f"""
+            QPushButton {{ color: {C.PRI}; background: rgba(66,217,232,18);
+                border: 1px solid rgba(66,217,232,75); border-radius: 9px; padding: 5px 10px; }}
+            QPushButton:hover {{ color: {C.WHITE}; background: rgba(66,217,232,38); }}
+        """)
+        manage.clicked.connect(self._open_plugin_manager)
+        head.addWidget(manage)
+        outer.addLayout(head)
+
+        self._apps_cards_host = QWidget()
+        self._apps_cards_host.setStyleSheet("background: transparent;")
+        self._apps_cards_layout = QHBoxLayout(self._apps_cards_host)
+        self._apps_cards_layout.setContentsMargins(0, 0, 0, 0)
+        self._apps_cards_layout.setSpacing(8)
+        outer.addWidget(self._apps_cards_host)
+        self._refresh_connected_apps()
+        return panel
+
+    def _refresh_connected_apps(self) -> None:
+        if not hasattr(self, "_apps_cards_layout"):
+            return
+        while self._apps_cards_layout.count():
+            item = self._apps_cards_layout.takeAt(0)
+            widget = item.widget()
+            if widget:
+                widget.deleteLater()
+
+        plugins = []
+        try:
+            plugins = list(self.get_plugins() or []) if self.get_plugins else []
+        except Exception:
+            plugins = []
+        valid = [p for p in plugins if p.get("valid")]
+        enabled = [p for p in valid if p.get("enabled")]
+        self._apps_count_lbl.setText(f"{len(enabled)} ENABLED  ·  {len(valid)} AVAILABLE")
+
+        if not plugins:
+            empty = QLabel("Your installed Kayal plugins and connected tools will appear here after the assistant initializes.")
+            empty.setWordWrap(True)
+            empty.setFont(px_font(9))
+            empty.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent; padding: 6px;")
+            self._apps_cards_layout.addWidget(empty, 1)
+            return
+
+        for plugin in plugins[:6]:
+            name = str(plugin.get("name") or "Tool")
+            is_valid = bool(plugin.get("valid"))
+            is_enabled = bool(plugin.get("enabled")) and is_valid
+            card = QFrame()
+            card.setMinimumWidth(116)
+            card.setStyleSheet(f"""
+                QFrame {{
+                    background: rgba(255,255,255,18);
+                    border: 1px solid rgba(140,176,234,72);
+                    border-radius: 12px;
+                }}
+            """)
+            cv = QVBoxLayout(card)
+            cv.setContentsMargins(10, 7, 10, 7)
+            cv.setSpacing(2)
+            icon = QLabel("✦")
+            icon.setFont(px_font(15, QFont.Weight.Bold))
+            icon.setStyleSheet(f"color: {C.ACC if is_enabled else C.TEXT_DIM}; background: transparent;")
+            cv.addWidget(icon)
+            label = QLabel(name.replace("_", " ").title())
+            label.setFont(px_font(9, QFont.Weight.DemiBold))
+            label.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
+            label.setWordWrap(True)
+            cv.addWidget(label)
+            state = QLabel("● Enabled" if is_enabled else ("● Unavailable" if not is_valid else "● Disabled"))
+            state.setFont(px_font(7, QFont.Weight.DemiBold))
+            state.setStyleSheet("color: #71e6c0; background: transparent;" if is_enabled else f"color: {C.TEXT_DIM}; background: transparent;")
+            cv.addWidget(state)
+            self._apps_cards_layout.addWidget(card, 1)
+        self._apps_cards_layout.addStretch(1)
+
+    def _navigate_workspace(self, key: str) -> None:
+        """Route sidebar navigation to the existing Kayal feature surfaces."""
+        for name, button in self._nav_buttons.items():
+            button.setChecked(name == key)
+
+        self._left_panel.hide()
+        self._right_panel.hide()
+        if key == "overview":
+            self._hud_cam_stack.setCurrentIndex(0)
+        elif key == "talk":
+            self._right_panel.show()
+            self._input.setFocus()
+        elif key == "apps":
+            self._refresh_connected_apps()
+            self._open_plugin_manager()
+        elif key == "automations":
+            self._left_panel.show()
+            self._flip_tasks_panel()
+        elif key == "files":
+            self._right_panel.show()
+            self._drop_zone.setFocus()
+        elif key == "systems":
+            self._left_panel.show()
+        self._fit_side_columns()
+
+    def _build_header(self) -> QWidget:
+        w = HeaderBar()
+        w.setFixedHeight(72)
+        w.setStyleSheet("""
+            HeaderBar {
+                background: rgba(22, 37, 62, 176);
+                border: 1px solid rgba(151, 184, 240, 88);
+                border-radius: 17px;
+            }
+        """)
+        self._header = w
+        lay = QHBoxLayout(w)
+        lay.setContentsMargins(18, 8, 16, 8)
+        lay.setSpacing(12)
+        lay.addWidget(ArcLogo())
+
+        name_col = QVBoxLayout()
+        name_col.setSpacing(1)
+        display = self._assistant_name.upper()
+        self._title_lbl = QLabel(display)
+        self._title_lbl.setFont(px_font(20, QFont.Weight.DemiBold, spacing=1.8))
+        self._title_lbl.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
+        self._title_lbl.setToolTip(self._subtitle(display))
+        name_col.addWidget(self._title_lbl)
+        self._sub_lbl = QLabel("PERSONAL AI COMPANION  ·  WINDOWS")
+        self._sub_lbl.setFont(px_font(8, QFont.Weight.DemiBold, spacing=1.7))
+        self._sub_lbl.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent;")
+        name_col.addWidget(self._sub_lbl)
+        lay.addLayout(name_col)
+        lay.addSpacing(10)
 
         self._state_chip = StateChip()
         lay.addWidget(self._state_chip)
         lay.addStretch()
 
+        self._drawer_btn = IconButton("gear", 34)
+        self._drawer_btn.setCheckable(True)
+        self._drawer_btn.setToolTip("Settings and assistant setup")
+        self._drawer_btn.clicked.connect(self._toggle_drawer)
+        lay.addWidget(self._drawer_btn)
+
+        self._ctrl_btn = IconButton("sliders", 34)
+        self._ctrl_btn.setCheckable(True)
+        self._ctrl_btn.setToolTip("Quick controls")
+        self._ctrl_btn.clicked.connect(self._toggle_controls)
+        lay.addWidget(self._ctrl_btn)
+
         clock_col = QVBoxLayout()
         clock_col.setSpacing(0)
         self._clock_lbl = QLabel("00:00:00")
-        self._clock_lbl.setFont(px_font(22, QFont.Weight.Light, mono=True, spacing=1))
+        self._clock_lbl.setFont(px_font(19, QFont.Weight.Light, mono=True, spacing=1))
         self._clock_lbl.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
         self._clock_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
         clock_col.addWidget(self._clock_lbl)
         self._date_lbl = QLabel("")
-        self._date_lbl.setFont(px_font(9, QFont.Weight.DemiBold, spacing=1.6))
-        self._date_lbl.setStyleSheet(f"color: {C.PRI_DIM}; background: transparent;")
+        self._date_lbl.setFont(px_font(8, QFont.Weight.DemiBold, spacing=1.1))
+        self._date_lbl.setStyleSheet(f"color: {C.TEXT_DIM}; background: transparent;")
         self._date_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
         clock_col.addWidget(self._date_lbl)
         lay.addLayout(clock_col)
-        lay.addSpacing(4)
-        self._fs_btn = IconButton("expand", 32)
+
+        self._fs_btn = IconButton("expand", 34)
         self._fs_btn.setToolTip("Fullscreen  [F11]")
         self._fs_btn.clicked.connect(self._toggle_fullscreen)
         lay.addWidget(self._fs_btn)
